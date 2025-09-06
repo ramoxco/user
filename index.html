@@ -1,0 +1,255 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1" />
+  <title>Fahrtenbuch</title>
+  <meta name="theme-color" content="#0b0c10" />
+  <link rel="manifest" href="manifest.webmanifest" />
+  <link rel="apple-touch-icon" href="icons/icon-192.png" />
+  <style>
+    :root{--bg:#0b0c10;--card:#15171c;--ink:#e8eaed;--muted:#a9b0bb;--accent:#4da3ff;}
+    html,body{margin:0;padding:0;background:var(--bg);color:var(--ink);font-family:system-ui,-apple-system,Segoe UI,Roboto,Helvetica,Arial,sans-serif;}
+    .wrap{max-width:880px;margin:0 auto;padding:16px;}
+    h1{font-size:22px;margin:12px 0 6px;}
+    .card{background:#15171c;border:1px solid #22252c;border-radius:16px;padding:16px;box-shadow:0 6px 18px rgba(0,0,0,.25);} 
+    .row{display:flex;gap:12px;flex-wrap:wrap}
+    .col{flex:1 1 240px;}
+    label{display:block;font-size:13px;color:var(--muted);margin:6px 2px;}
+    input,textarea,button{width:100%;box-sizing:border-box;border-radius:12px;border:1px solid #2a2e36;background:#0f1116;color:var(--ink);padding:12px 14px;font-size:16px;}
+    textarea{min-height:88px;}
+    button{background:linear-gradient(180deg,#1a66ff,#164bcc);border:none;font-weight:600;cursor:pointer}
+    button.ghost{background:#0f1116;border:1px solid #2a2e36}
+    button.ok{background:linear-gradient(180deg,#4cd391,#37b877)}
+    button.warn{background:linear-gradient(180deg,#ffc266,#ffab2e)}
+    button.bad{background:linear-gradient(180deg,#ff8f97,#ff6871)}
+    .bar{display:flex;gap:8px;align-items:center}
+    .seg{display:grid;grid-auto-flow:column;gap:6px;background:#0f1116;border:1px solid #2a2e36;border-radius:12px;padding:6px}
+    .seg input{display:none}
+    .seg label{margin:0;padding:10px 12px;border-radius:10px;color:var(--muted);cursor:pointer;user-select:none}
+    .seg input:checked + label{background:#1a2230;color:var(--ink);font-weight:600;border:1px solid #2a2e36}
+    table{width:100%;border-collapse:collapse;margin-top:8px;}
+    th,td{padding:10px;border-bottom:1px solid #262a33;font-size:14px;vertical-align:top}
+    th{color:var(--muted);text-align:left}
+    .actions{display:flex;gap:8px}
+    .pill{display:inline-block;border:1px solid #2a2e36;border-radius:999px;padding:6px 10px;background:#0f1116;color:var(--ink);font-size:13px}
+    .muted{color:var(--muted)}
+    .hidden{display:none}
+    .login{min-height:100dvh;display:grid;place-items:center;padding:24px}
+    .sticky{position:sticky;top:0;z-index:10;background:linear-gradient(180deg,var(--bg),rgba(11,12,16,.6));backdrop-filter:saturate(180%) blur(6px);padding:8px 0 12px;margin:-8px 0 8px}
+    .toast{position:fixed;left:50%;bottom:16px;transform:translateX(-50%);background:#15171c;border:1px solid #2a2e36;border-radius:12px;padding:10px 14px;color:var(--ink);box-shadow:0 6px 18px rgba(0,0,0,.25);opacity:0;transition:.2s}
+    .toast.show{opacity:1}
+  </style>
+</head>
+<body>
+<div id="screen-login" class="login">
+  <div class="wrap" style="width:100%;max-width:420px">
+    <div class="card">
+      <h1>Login</h1>
+      <p class="muted" style="margin-top:0">Lokaler Zugang mit Rollen (<b>Admin</b> / Benutzer). Für kleines Team gedacht, alles bleibt im Browser.</p>
+      <div class="row">
+        <div class="col"><label>Nutzername</label><input id="login-user" autocomplete="username" placeholder="z. B. admin" /></div>
+        <div class="col"><label>Passwort</label><input id="login-pass" type="password" autocomplete="current-password" placeholder="z. B. bmw309" /></div>
+      </div>
+      <div class="bar" style="margin-top:12px">
+        <button id="btn-login" class="ok">Anmelden</button>
+        <button id="btn-init" class="ghost" title="Standardzugang setzen">Demo-Zugang setzen</button>
+      </div>
+      <p class="muted" style="margin-top:12px">Demologin (nach Klick auf „Demo-Zugang setzen“): <code>admin / bmw309</code></p>
+    </div>
+  </div>
+</div>
+
+<div id="app" class="hidden">
+  <div class="wrap">
+    <div class="sticky">
+      <div class="bar">
+        <h1 style="margin:0;flex:1">Fahrtenbuch <span id="roleTag" class="muted" style="font-size:14px;margin-left:8px"></span></h1>
+        <button id="btn-logout" class="ghost" style="max-width:120px">Logout</button>
+      </div>
+    </div>
+
+    <div class="card" style="margin-bottom:12px">
+      <h2>Fahrzeug</h2>
+      <div class="row">
+        <div class="col"><label>Modell</label><input id="veh-model" placeholder="BMW 3"></div>
+        <div class="col"><label>Kennzeichen</label><input id="veh-plate" placeholder="D-PP-309"></div>
+        <div class="col">
+          <label>Standard-Zeitraum</label>
+          <div class="row">
+            <div class="col"><input id="def-from" type="date"></div>
+            <div class="col"><input id="def-to" type="date"></div>
+          </div>
+        </div>
+      </div>
+      <div class="bar" style="margin-top:10px">
+        <button id="btn-save-veh" class="ok" style="max-width:180px">Fahrzeug speichern</button>
+        <span class="muted">Lokal gespeichert.</span>
+      </div>
+    </div>
+
+    <div class="card" style="margin-bottom:12px">
+      <h2>Eintrag erfassen</h2>
+      <div class="row">
+        <div class="col"><label>Datum</label><input id="f-date" type="date"></div>
+        <div class="col"><label>Fahrer:in</label><input id="f-name" placeholder="Name"></div>
+        <div class="col">
+          <label>Tankstand</label>
+          <div class="seg">
+            <input type="radio" name="fuel" id="q1" value="1/4"><label for="q1">¼</label>
+            <input type="radio" name="fuel" id="q2" value="2/4"><label for="q2">½</label>
+            <input type="radio" name="fuel" id="q3" value="3/4"><label for="q3">¾</label>
+            <input type="radio" name="fuel" id="q4" value="4/4"><label for="q4">4/4</label>
+          </div>
+        </div>
+      </div>
+      <div class="row"><div class="col"><label>Schäden / Notizen</label><textarea id="f-notes" placeholder="z. B. kleiner Kratzer Stoßfänger rechts"></textarea></div></div>
+      <div class="bar" style="margin-top:10px">
+        <button id="btn-add" class="ok">Speichern</button>
+        <button id="btn-clear" class="ghost">Felder leeren</button>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="bar" style="justify-content:space-between;align-items:end">
+        <div style="flex:1">
+          <h2>Einträge</h2>
+          <div class="row">
+            <div class="col"><label>Filtern: von</label><input id="flt-from" type="date" /></div>
+            <div class="col"><label>bis</label><input id="flt-to" type="date" /></div>
+            <div class="col"><label>&nbsp;</label><button id="btn-filter" class="ghost">Filter anwenden</button></div>
+          </div>
+        </div>
+        <div class="actions">
+          <button id="btn-export" class="warn adminOnly">Export CSV</button>
+          <button id="btn-print" class="ghost adminOnly">Drucken</button>
+          <button id="btn-wipe" class="bad adminOnly" title="Alle Einträge löschen">Alles löschen</button>
+        </div>
+      </div>
+      <table id="tbl"><thead><tr><th>Datum</th><th>Fahrer:in</th><th>Tank</th><th>Schäden / Notizen</th><th>Aktionen</th></tr></thead><tbody></tbody></table>
+      <p id="empty" class="muted">Noch keine Einträge.</p>
+    </div>
+
+    <div id="admin" class="card hidden" style="margin-top:12px">
+      <h2>Admin</h2>
+      <div class="row">
+        <div class="col"><label>Neuer Benutzer – Name</label><input id="u-name" placeholder="z. B. max"></div>
+        <div class="col"><label>Passwort</label><input id="u-pass" type="password" placeholder="Passwort"></div>
+        <div class="col"><label>Rolle</label><select id="u-role"><option value="user">Benutzer</option><option value="admin">Admin</option></select></div>
+      </div>
+      <div class="bar">
+        <button id="btn-add-user" class="ok">Benutzer anlegen</button>
+        <button id="btn-reset-pass" class="ghost">Passwort von angemeldetem Nutzer ändern</button>
+      </div>
+      <div style="margin-top:10px">
+        <h3 style="margin:0 0 6px">Benutzerliste</h3>
+        <table id="usersTbl"><thead><tr><th>Name</th><th>Rolle</th><th>Aktion</th></tr></thead><tbody></tbody></table>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div id="toast" class="toast"></div>
+
+<script>
+(function(){
+  const $ = (s,root=document)=>root.querySelector(s);
+  const $$ = (s,root=document)=>Array.from(root.querySelectorAll(s));
+  const store = { get(){ try{return JSON.parse(localStorage.getItem('fleetLogAdmin')||'{}')}catch{ return {} } }, set(d){ localStorage.setItem('fleetLogAdmin', JSON.stringify(d)) } };
+  const state = { user:null, data: store.get(), entries:[], users:[] };
+
+  async function hash(txt){ const enc=new TextEncoder().encode(txt); const buf=await crypto.subtle.digest('SHA-256', enc); return Array.from(new Uint8Array(buf)).map(b=>b.toString(16).padStart(2,'0')).join(''); }
+  function tip(msg){ const t=$('#toast'); t.textContent=msg; t.classList.add('show'); setTimeout(()=>t.classList.remove('show'),1800); }
+
+  async function setDemo(){
+    const passHash = await hash('bmw309');
+    state.data.users = [{name:'admin', pass:passHash, role:'admin'}];
+    state.data.vehicle = state.data.vehicle || {model:'BMW 3', plate:'D-PP-309'};
+    state.data.defaults = state.data.defaults || {from:'2025-01-01', to:'2025-01-03'};
+    store.set(state.data); tip('Demo: admin / bmw309');
+  }
+  async function login(){
+    const u=$('#login-user').value.trim(); const p=$('#login-pass').value;
+    const users = state.data.users||[]; const passH = await hash(p);
+    const found = users.find(x=>x.name===u && x.pass===passH);
+    if(found){ state.user={name:found.name, role:found.role}; showApp(); }
+    else tip('Login fehlgeschlagen');
+  }
+  function showApp(){ $('#screen-login').classList.add('hidden'); $('#app').classList.remove('hidden'); initApp(); }
+
+  $('#btn-init').addEventListener('click', setDemo);
+  $('#btn-login').addEventListener('click', ()=>{login()});
+
+  function isAdmin(){ return state.user?.role==='admin' }
+  function applyRoleUI(){
+    $('#roleTag').textContent = isAdmin()? 'Admin' : 'Benutzer';
+    $$('.adminOnly').forEach(el=>{ el.style.display = isAdmin()? '' : 'none'; });
+    $('#admin').classList.toggle('hidden', !isAdmin());
+  }
+
+  function initApp(){
+    state.data = store.get();
+    state.entries = state.data.entries || [];
+    state.users = state.data.users || [];
+    $('#veh-model').value = state.data.vehicle?.model || 'BMW 3';
+    $('#veh-plate').value = state.data.vehicle?.plate || 'D-PP-309';
+    $('#def-from').value = state.data.defaults?.from || '2025-01-01';
+    $('#def-to').value = state.data.defaults?.to || '2025-01-03';
+    $('#f-date').valueAsDate = new Date(); $('#q3').checked = true;
+
+    $('#btn-save-veh').onclick = ()=>{ state.data.vehicle = { model: $('#veh-model').value.trim(), plate: $('#veh-plate').value.trim() }; state.data.defaults = { from: $('#def-from').value, to: $('#def-to').value }; store.set(state.data); tip('Fahrzeug gespeichert'); };
+    $('#btn-logout').onclick = ()=>{ location.reload(); };
+    $('#btn-add').onclick = addEntry; $('#btn-clear').onclick = clearForm; $('#btn-filter').onclick = renderTable; $('#btn-export').onclick = exportCSV; $('#btn-print').onclick = ()=>window.print();
+    $('#btn-wipe').onclick = ()=>{ if(!isAdmin()) return; if(confirm('Alle Einträge löschen?')){ state.entries=[]; state.data.entries=[]; store.set(state.data); renderTable(); tip('Alle Einträge gelöscht'); } };
+
+    $('#btn-add-user').onclick = addUser;
+    $('#btn-reset-pass').onclick = resetOwnPass;
+
+    renderTable(); renderUsers(); applyRoleUI();
+  }
+
+  function clearForm(){ $('#f-name').value=''; $('#f-notes').value=''; $('#f-date').valueAsDate=new Date(); $('#q3').checked=true; }
+  function readFuel(){ const r=document.querySelector('input[name="fuel"]:checked'); return r? r.value : '' }
+  function fmtDate(iso){ try{ const d=new Date(iso+'T00:00:00'); return d.toLocaleDateString('de-DE'); }catch{return iso} }
+  function esc(s){ return (s||'').replace(/[&<\"']/g, c=>({"&":"&amp;","<":"&lt;","\"":"&quot;","'":"&#39;"}[c])) }
+
+  function addEntry(){
+    const date=$('#f-date').value; const name=$('#f-name').value.trim(); const fuel=readFuel(); const notes=$('#f-notes').value.trim();
+    if(!date || !name || !fuel){ tip('Bitte Datum, Fahrer:in und Tankstand angeben'); return }
+    const veh = state.data.vehicle || {model:'BMW 3', plate:'D-PP-309'};
+    const row={ id:crypto.randomUUID(), date, name, fuel, notes, model:veh.model, plate:veh.plate, created:Date.now(), by: state.user?.name||'-' };
+    state.entries.unshift(row); state.data.entries=state.entries; store.set(state.data); clearForm(); renderTable(); tip('Eintrag gespeichert');
+  }
+
+  function renderTable(){
+    const tbody=$('#tbl tbody'); tbody.innerHTML='';
+    const from=$('#flt-from').value || state.data.defaults?.from; const to=$('#flt-to').value || state.data.defaults?.to;
+    const filtered = state.entries.filter(e=>{ if(from && e.date<from) return false; if(to && e.date>to) return false; return true; });
+    $('#empty').style.display = filtered.length? 'none' : 'block';
+    for(const e of filtered){
+      const tr=document.createElement('tr');
+      tr.innerHTML = `
+        <td><div>${fmtDate(e.date)}</div><div class="muted">${esc(e.model)} • ${esc(e.plate)}</div><div class="muted">Erfasst von: ${esc(e.by||'-')}</div></td>
+        <td>${esc(e.name)}</td>
+        <td><span class="pill">${e.fuel}</span></td>
+        <td>${esc(e.notes||'–')}</td>
+        <td class="actions">
+          ${ isAdmin() ? `<button class="ghost" data-edit="${e.id}">Bearb.</button> <button class="bad" data-del="${e.id}">Löschen</button>` : '<span class="muted">–</span>' }
+        </td>`;
+      tbody.appendChild(tr);
+    }
+    if(isAdmin()){
+      $$('#tbl [data-del]').forEach(btn=>btn.onclick=()=>{ const id=btn.getAttribute('data-del'); if(confirm('Eintrag löschen?')){ state.entries=state.entries.filter(x=>x.id!==id); state.data.entries=state.entries; store.set(state.data); renderTable(); tip('Eintrag gelöscht'); } });
+      $$('#tbl [data-edit]').forEach(btn=>btn.onclick=()=>{ const id=btn.getAttribute('data-edit'); const e=state.entries.find(x=>x.id===id); if(!e) return; const name=prompt('Fahrer:in', e.name); if(name===null) return; const notes=prompt('Schäden / Notizen', e.notes||''); if(notes===null) return; const fuel=prompt('Tankstand (1/4, 2/4, 3/4, 4/4)', e.fuel); if(fuel===null) return; e.name=name.trim(); e.notes=notes.trim(); e.fuel=fuel.trim(); store.set(state.data); renderTable(); tip('Eintrag aktualisiert'); });
+    }
+  }
+
+  function exportCSV(){ if(!isAdmin()) return; const sep=';'; const head=['Datum','Fahrer','Tank','Schäden/Notizen','Modell','Kennzeichen','Erfasst von']; const rows=[head].concat(state.entries.map(e=>[e.date,e.name,e.fuel,(e.notes||'').replaceAll('\n',' '),e.model,e.plate,e.by||''])); const csv='\ufeff'+rows.map(r=>r.map(x=>`"${(x||'').replaceAll('"','""')}"`).join(sep)).join('\n'); const blob=new Blob([csv],{type:'text/csv;charset=utf-8'}); const a=document.createElement('a'); a.href=URL.createObjectURL(blob); a.download='fahrtenbuch.csv'; a.click(); URL.revokeObjectURL(a.href); }
+
+  async function addUser(){ if(!isAdmin()) return; const name=$('#u-name').value.trim(); const pass=$('#u-pass').value; const role=$('#u-role').value; if(!name||!pass){ tip('Name & Passwort angeben'); return } if((state.data.users||[]).some(u=>u.name===name)){ tip('Benutzer existiert bereits'); return } const passH=await hash(pass); state.data.users=(state.data.users||[]).concat([{name, pass:passH, role}]); store.set(state.data); $('#u-name').value=''; $('#u-pass').value=''; renderUsers(); tip('Benutzer angelegt'); }
+  async function resetOwnPass(){ if(!state.user) return; const np=prompt('Neues Passwort für '+state.user.name+':'); if(np===null||np==='') return; const passH=await hash(np); const u=state.data.users.find(x=>x.name===state.user.name); if(u){ u.pass=passH; store.set(state.data); tip('Passwort geändert'); } }
+  function renderUsers(){ const tbody=$('#usersTbl tbody'); if(!tbody) return; tbody.innerHTML=''; (state.data.users||[]).forEach(u=>{ const tr=document.createElement('tr'); tr.innerHTML=`<td>${u.name}</td><td>${u.role}</td><td>${u.name==='admin'?'<span class="muted">geschützt</span>':\`<button class="bad" data-deluser="\${u.name}">Löschen</button>\`}</td>`; tbody.appendChild(tr); }); $$('#usersTbl [data-deluser]').forEach(btn=>btn.onclick=()=>{ const name=btn.getAttribute('data-deluser'); if(confirm('Benutzer "'+name+'" löschen?')){ state.data.users=state.data.users.filter(x=>x.name!==name); store.set(state.data); renderUsers(); tip('Benutzer gelöscht'); } }); }
+})();
+</script>
+</body>
+</html>
